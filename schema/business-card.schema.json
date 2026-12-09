@@ -40,6 +40,27 @@
  "$id": "https://github.com/cryptonomicsed-byte/card-protocol/schema/business-card.schema.json",
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "description": "A versioned, hash-chained, agent-readable business identity card. JSON keys: offerings/policies (plural); Markdown sections read Offer/Policy.",
+ "allOf": [
+  {
+   "description": "tier_hashes is mandatory for business-card/0.2 cards. 0.1 cards (or cards without a format discriminator) validate without it.",
+   "if": {
+    "properties": {
+     "format": {
+      "const": "business-card/0.2"
+     }
+    },
+    "required": [
+     "format"
+    ]
+   },
+   "then": {
+    "required": [
+     "tier_hashes"
+    ]
+   },
+   "$comment": "DRAFT (business-card/0.2 tier annex section 6). Only fires when the validator supplies the frontmatter `format` as validation metadata; plain card JSON has no `format`, so stored 0.1 and 0.2 JSON cards are unaffected."
+  }
+ ],
  "properties": {
   "acting_hash": {
    "description": "SHA-256 of the canonical JSON of 7 keys: identity, voice (includes voice.sonic), offerings, operations, policies, handoff, knowledge. field_provenance excluded.",
@@ -334,6 +355,123 @@
      }
     }
    }
+  },
+  "networks": {
+   "$comment": "DRAFT (business-card/0.2 tier annex section 12). Restored from 1353d5f after be74080 dropped it.",
+   "additionalProperties": true,
+   "description": "How the outside world reaches the card's agent, keyed by purpose. Private keys MUST NEVER appear anywhere in this map.",
+   "properties": {
+    "voice": {
+     "additionalProperties": true,
+     "description": "Voice-call pointer. Shape mirrors the verified Meshenger contact JSON. networks.voice is public tier.",
+     "properties": {
+      "addresses": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Dialable addresses (Meshenger: TCP 10001)."
+      },
+      "protocol": {
+       "type": "string",
+       "description": "\"meshenger\" is the 0.2-defined voice protocol."
+      },
+      "public_key": {
+       "type": "string",
+       "pattern": "^[0-9a-f]+$",
+       "description": "Hex ed25519 identity proof. Public by design."
+      },
+      "visibility": {
+       "type": "string",
+       "enum": [
+        "public",
+        "authorized"
+       ],
+       "default": "public"
+      }
+     },
+     "propertyNames": {
+      "pattern": "^(?!.*private_key).*$"
+     },
+     "required": [
+      "protocol",
+      "public_key",
+      "addresses"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "infrastructure": {
+   "$comment": "DRAFT (business-card/0.2 tier annex section 13). Restored from 1353d5f after be74080 dropped it.",
+   "additionalProperties": true,
+   "description": "Where the card's agent runs. Operator knowledge; authorized tier. No secrets — credentials live in the vault, never here.",
+   "properties": {
+    "deployments": {
+     "items": {
+      "additionalProperties": true,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "provider": {
+        "type": "string",
+        "description": "Free-form operator label."
+       },
+       "region": {
+        "type": "string"
+       },
+       "sandbox": {
+        "type": "string",
+        "description": "Sandbox substrate label, e.g. docker+gvisor, openshell."
+       }
+      },
+      "required": [
+       "id",
+       "provider",
+       "sandbox"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "tier_hashes": {
+   "$comment": "DRAFT (business-card/0.2 tier annex section 6). Restored from 1353d5f after be74080 dropped it.",
+   "additionalProperties": false,
+   "description": "SHA-256 of each tier view's canonical PLAINTEXT JSON (tier-annex-0.2 §6). Mandatory when format is business-card/0.2.",
+   "properties": {
+    "authorized": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "owner": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "public": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    }
+   },
+   "required": [
+    "public",
+    "authorized",
+    "owner"
+   ],
+   "type": "object"
+  },
+  "format": {
+   "$comment": "DRAFT validation metadata only, never a stored card key. business-card/0.2 annex R5: `format` is frontmatter-only and is not restored into JSON. A validator may pass the frontmatter format in to check 0.2 requirements; it MUST be stripped before canonicalization/hashing. Restored from 1353d5f after be74080 dropped it.",
+   "description": "Supplied by the parser from CARD.md frontmatter for validation only. Not part of the canonical card: validators MUST strip it before canonicalization/hashing. Gates 0.2 requirements via the allOf conditional below.",
+   "enum": [
+    "business-card/0.1",
+    "business-card/0.2"
+   ],
+   "type": "string"
   }
  },
  "required": [
