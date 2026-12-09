@@ -1,5 +1,6 @@
 /**
- * CARD.md — business-card/0.2 emitter.
+ * CARD.md emitter. Writes `format: business-card/0.1` by default (production);
+ * pass { format: "business-card/0.2" } to write the draft 0.2 label.
  *
  * The card is the product: a markdown file any agent can read cold.
  * Sections, in order: Identity, Voice, Sound, Offer, Operations, Policy,
@@ -122,7 +123,20 @@ function hasSonic(sonic: any): boolean {
   );
 }
 
-export function emitCardMd(card: any, changelog: string[]): string {
+/** Format labels the emitter can write. 0.1 is the current production format
+ *  (see README status); 0.2 is the draft tier annex and must be opted into. */
+export type CardFormat = "business-card/0.1" | "business-card/0.2";
+
+export interface EmitOptions {
+  /** Frontmatter `format` to write. Default: "business-card/0.1".
+   *  Pass "business-card/0.2" explicitly for 0.2 tier work. */
+  format?: CardFormat;
+}
+
+export function emitCardMd(card: any, changelog: string[], opts: EmitOptions = {}): string {
+  const format: CardFormat = opts.format ?? "business-card/0.1";
+  if (format !== "business-card/0.1" && format !== "business-card/0.2")
+    throw new Error(`emitCardMd: unsupported format '${format}'`);
   const id = card.identity || {};
   const voice = card.voice || {};
   const ops = card.operations || {};
@@ -133,7 +147,7 @@ export function emitCardMd(card: any, changelog: string[]): string {
   const hash = cardHash({ ...card, acting_hash: ahash });
 
   const fm: Array<[string, string]> = [
-    ["format", "business-card/0.2"],
+    ["format", format],
     ["id", card.id],
     ["version", String(card.version)],
   ];
