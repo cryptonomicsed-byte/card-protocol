@@ -104,7 +104,7 @@ test("round-trip: md -> JSON equals the card, both hashes verified", () => {
   const p = parseCardMd(md);
   assert.equal(canonicalJson(stripMeta(p.card)), canonicalJson(stripMeta(CARD)));
   assert.deepEqual(p.changelog, CHANGELOG);
-  assert.equal(p.frontmatter.format, "business-card/0.2");
+  assert.equal(p.frontmatter.format, "business-card/0.1");
   assert.equal(p.frontmatter.previous_hash, "none");
   assert.equal(p.frontmatter.hash, "sha256:" + PY_HASH);
   assert.equal(p.frontmatter.acting_hash, "sha256:" + PY_ACTING_HASH);
@@ -232,4 +232,54 @@ test("minimal valid card validates against schema", () => {
   };
   const ok = validate(minimal);
   assert.equal(ok, true, "schema errors: " + JSON.stringify(validate.errors, null, 2));
+});
+
+// --- format label: 0.1 by default (production), 0.2 opt-in (draft tier annex) ---
+
+function fmOf(md: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of md.split(/^---\s*$/m)[1].split("\n")) {
+    const m = line.match(/^(\w+):\s*(.*)$/);
+    if (m) out[m[1]] = m[2];
+  }
+  return out;
+}
+
+test("emitter writes format business-card/0.1 by default", () => {
+  const md = emitCardMd(CARD, CHANGELOG);
+  assert.equal(fmOf(md).format, "business-card/0.1");
+  const v = verifyCardMd(md);
+  assert.equal(v.ok, true, v.reason);
+});
+
+test("emitter writes format business-card/0.2 only when opted in", () => {
+  const md = emitCardMd(CARD, CHANGELOG, { format: "business-card/0.2" });
+  assert.equal(fmOf(md).format, "business-card/0.2");
+  const v = verifyCardMd(md);
+  assert.equal(v.ok, true, v.reason);
+});
+
+test("format label does not change hash or acting_hash (frontmatter-only)", () => {
+  const a = fmOf(emitCardMd(CARD, CHANGELOG));
+  const b = fmOf(emitCardMd(CARD, CHANGELOG, { format: "business-card/0.2" }));
+  const c = fmOf(emitCardMd(CARD, CHANGELOG, { format: "business-card/0.1" }));
+  assert.equal(a.hash, b.hash);
+  assert.equal(a.acting_hash, b.acting_hash);
+  assert.equal(a.hash, c.hash);
+  assert.equal(a.acting_hash, c.acting_hash);
+  // the rest of the document (everything after the frontmatter format line) is identical
+  const strip = (md: string) => md.replace(/^format: .*$/m, "format: X");
+  assert.equal(strip(emitCardMd(CARD, CHANGELOG)), strip(emitCardMd(CARD, CHANGELOG, { format: "business-card/0.2" })));
+});
+
+test("parser accepts both 0.1 and 0.2 and rejects anything else", () => {
+  const md01 = emitCardMd(CARD, CHANGELOG, { format: "business-card/0.1" });
+  const md02 = emitCardMd(CARD, CHANGELOG, { format: "business-card/0.2" });
+  assert.equal(parseCardMd(md01).frontmatter.format, "business-card/0.1");
+  assert.equal(parseCardMd(md02).frontmatter.format, "business-card/0.2");
+  assert.throws(() => parseCardMd(md01.replace("business-card/0.1", "business-card/0.3")), /unsupported format/);
+});
+
+test("emitter rejects an unknown format option", () => {
+  assert.throws(() => emitCardMd(CARD, CHANGELOG, { format: "business-card/9.9" as any }), /unsupported format/);
 });
